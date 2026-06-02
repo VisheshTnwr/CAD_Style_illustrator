@@ -108,6 +108,8 @@ export default function Viewport() {
     const arcEndPointIdRef = useRef(null);
     const pointDragStartPositionsRef = useRef({});
     const draggedPointsRef = useRef([]);
+    const activeDimensionIdRef = useRef(null);
+    const dimensionDragStartOffsetRef = useRef(0);
 
     // Pan state refs
     const isPanningRef = useRef(false);
@@ -637,6 +639,46 @@ export default function Viewport() {
             return;
         }
 
+        // 1b. Dragging dimensions/labelOffsets
+        if (dragMode === 'move-dimension' && activeDimensionIdRef.current) {
+            const dx = coords.x - dragStartCoordsRef.current.x;
+            const dy = coords.y - dragStartCoordsRef.current.y;
+
+            const c = constraints.find(item => item.id === activeDimensionIdRef.current);
+            if (c) {
+                if (c.type === 'distance') {
+                    const p1 = points.find(p => p.id === c.target1);
+                    const p2 = points.find(p => p.id === c.target2);
+                    if (p1 && p2) {
+                        const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                        if (len > 0) {
+                            const nx = -(p2.y - p1.y) / len;
+                            const ny = (p2.x - p1.x) / len;
+                            const dOffset = dx * nx + dy * ny;
+                            const newOffset = dimensionDragStartOffsetRef.current + dOffset;
+                            setConstraints(prev => prev.map(item => item.id === c.id ? { ...item, labelOffset: newOffset } : item));
+                        }
+                    }
+                } else if (c.type === 'radius') {
+                    const circ = circles.find(circ => circ.id === c.target1);
+                    const arc = arcs.find(a => a.id === c.target1);
+                    let pc = null;
+                    if (circ) {
+                        pc = points.find(p => p.id === circ.pc);
+                    } else if (arc) {
+                        pc = points.find(p => p.id === arc.pCenter);
+                    }
+                    if (pc) {
+                        const currentAngleRad = Math.atan2(coords.y - pc.y, coords.x - pc.x);
+                        let currentAngleDeg = (currentAngleRad * 180) / Math.PI;
+                        if (currentAngleDeg < 0) currentAngleDeg += 360;
+                        setConstraints(prev => prev.map(item => item.id === c.id ? { ...item, labelOffset: currentAngleDeg } : item));
+                    }
+                }
+            }
+            return;
+        }
+
         // 2. Marquee select rectangle bounding box
         if (dragMode === 'marquee' && marqueeBox) {
             const x = Math.min(marqueeBox.startX, coords.x);
@@ -806,6 +848,13 @@ export default function Viewport() {
             if (viewportRef.current) {
                 viewportRef.current.style.cursor = spacePressedRef.current ? 'grab' : 'default';
             }
+            return;
+        }
+
+        if (dragMode === 'move-dimension') {
+            setDragMode(null);
+            activeDimensionIdRef.current = null;
+            pushState();
             return;
         }
 
@@ -1634,6 +1683,14 @@ export default function Viewport() {
                 });
             };
 
+            const handleMouseDownDim = (e) => {
+                e.stopPropagation();
+                activeDimensionIdRef.current = c.id;
+                dimensionDragStartOffsetRef.current = c.labelOffset !== undefined ? c.labelOffset : 30;
+                setDragMode('move-dimension');
+                dragStartCoordsRef.current = getSvgCoords(e.clientX, e.clientY);
+            };
+
             return (
                 <g key={`dim-${idx}`} className="dimension-item select-none pointer-events-none">
                     {/* Extension lines */}
@@ -1645,7 +1702,8 @@ export default function Viewport() {
                     
                     {/* Floating dimension text value */}
                     <g 
-                        className="dimension-text-group pointer-events-auto" 
+                        className="dimension-text-group pointer-events-auto cursor-grab active:cursor-grabbing" 
+                        onMouseDown={handleMouseDownDim}
                         onDoubleClick={handleDblClick}
                     >
                         <rect x={mx - 22} y={my - 8} width="44" height="16" className="dimension-bg-rect" />
@@ -1684,13 +1742,22 @@ export default function Viewport() {
                 });
             };
 
+            const handleMouseDownDim = (e) => {
+                e.stopPropagation();
+                activeDimensionIdRef.current = c.id;
+                dimensionDragStartOffsetRef.current = c.labelOffset !== undefined ? c.labelOffset : 45;
+                setDragMode('move-dimension');
+                dragStartCoordsRef.current = getSvgCoords(e.clientX, e.clientY);
+            };
+
             return (
                 <g key={`dim-r-${idx}`} className="dimension-item select-none pointer-events-none">
                     <line x1={pc.x} y1={pc.y} x2={lx} y2={ly} className="dimension-line" />
                     <circle cx={pc.x} cy={pc.y} r="2" fill="#f39c12" />
                     
                     <g 
-                        className="dimension-text-group pointer-events-auto" 
+                        className="dimension-text-group pointer-events-auto cursor-grab active:cursor-grabbing" 
+                        onMouseDown={handleMouseDownDim}
                         onDoubleClick={handleDblClick}
                     >
                         <rect x={lx - 20} y={ly - 8} width="40" height="16" className="dimension-bg-rect" />
@@ -1806,25 +1873,7 @@ export default function Viewport() {
         );
     };
 
-    // Snap indicators checking
-    const getSnappingPointHtml = () => {
-        let snapped = snapUtil(mouseCoords, points, snapToGrid, gridSize, snapRadius);
-        if (snapped.snappedEntity && snapped.snappedEntity.type === 'point') {
-            return (
-                <circle 
-                    cx={snapped.x} 
-                    cy={snapped.y} 
-                    r="8" 
-                    fill="none" 
-                    stroke="#2ecc71" 
-                    strokeWidth="1.5" 
-                    strokeDasharray="2,2" 
-                    className="animate-spin animate-duration-3000"
-                />
-            );
-        }
-        return null;
-    };
+
 
     return (
         <div className="flex-1 bg-[#0f1115] relative overflow-hidden flex flex-col p-4 select-none">
@@ -1840,7 +1889,7 @@ export default function Viewport() {
                 {/* Scalable inner wrapper container */}
                 <div 
                     ref={wrapperRef}
-                    className="relative bg-bg-viewport z-10 origin-top-left overflow-visible"
+                    className="relative bg-bg-viewport z-10 origin-top-left overflow-visible m-auto"
                     onMouseDown={handleMouseDown}
                     onMouseMove={handleMouseMove}
                     onMouseUp={handleMouseUp}
@@ -1869,8 +1918,8 @@ export default function Viewport() {
                                 const isFilled = filledEntityKeys.has('line_' + l.id);
 
                                 const strokeWidthVal = isSelected || isHovered 
-                                    ? (l.strokeWidth !== undefined ? l.strokeWidth + 1.0 : 4.5)
-                                    : (l.strokeWidth !== undefined ? l.strokeWidth : 3.5);
+                                    ? (l.strokeWidth !== undefined ? l.strokeWidth + 1.0 : 3.0)
+                                    : (l.strokeWidth !== undefined ? l.strokeWidth : 2.0);
 
                                 const strokeColorVal = isSelected 
                                     ? '#f39c12' 
@@ -1927,8 +1976,8 @@ export default function Viewport() {
                                 const isFilled = filledEntityKeys.has('circle_' + c.id);
 
                                 const strokeWidthVal = isSelected || isHovered 
-                                    ? (c.strokeWidth !== undefined ? c.strokeWidth + 1.0 : 4.5)
-                                    : (c.strokeWidth !== undefined ? c.strokeWidth : 3.5);
+                                    ? (c.strokeWidth !== undefined ? c.strokeWidth + 1.0 : 3.0)
+                                    : (c.strokeWidth !== undefined ? c.strokeWidth : 2.0);
 
                                 const strokeColorVal = isSelected 
                                     ? '#f39c12' 
@@ -1988,8 +2037,8 @@ export default function Viewport() {
                                 const isFilled = filledEntityKeys.has('arc_' + a.id);
 
                                 const strokeWidthVal = isSelected || isHovered 
-                                    ? (a.strokeWidth !== undefined ? a.strokeWidth + 1.0 : 4.5)
-                                    : (a.strokeWidth !== undefined ? a.strokeWidth : 3.5);
+                                    ? (a.strokeWidth !== undefined ? a.strokeWidth + 1.0 : 3.0)
+                                    : (a.strokeWidth !== undefined ? a.strokeWidth : 2.0);
 
                                 const strokeColorVal = isSelected 
                                     ? '#f39c12' 
@@ -2065,8 +2114,7 @@ export default function Viewport() {
                             </g>
                         )}
 
-                        {/* Static Snapping indicators highlight */}
-                        {appMode === 'sketch' && getSnappingPointHtml()}
+
 
                         {/* Dynamic Drawing previews */}
                         {previewGeo && <g id="previews-layer">{previewGeo}</g>}

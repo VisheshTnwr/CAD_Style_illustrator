@@ -64,7 +64,7 @@
 /* CAD Geometry & Rendering Styles */
 .cad-line {
     stroke: #00b0ff;
-    stroke-width: 3.5px;
+    stroke-width: 2.0px;
     fill: none;
     stroke-linecap: round;
     transition: stroke 0.15s, stroke-width 0.15s;
@@ -72,7 +72,7 @@
 }
 
 .cad-line:hover {
-    stroke-width: 4.5px;
+    stroke-width: 3.0px;
 }
 
 .cad-line.fully-constrained {
@@ -81,19 +81,19 @@
 
 .cad-line.selected {
     stroke: #f39c12;
-    stroke-width: 4.5px;
+    stroke-width: 3.0px;
 }
 
 .cad-circle {
     stroke: #00b0ff;
-    stroke-width: 3.5px;
+    stroke-width: 2.0px;
     fill: none;
     transition: stroke 0.15s, stroke-width 0.15s;
     cursor: pointer;
 }
 
 .cad-circle:hover {
-    stroke-width: 4.5px;
+    stroke-width: 3.0px;
 }
 
 .cad-circle.fully-constrained {
@@ -102,19 +102,19 @@
 
 .cad-circle.selected {
     stroke: #f39c12;
-    stroke-width: 4.5px;
+    stroke-width: 3.0px;
 }
 
 .cad-arc {
     stroke: #00b0ff;
-    stroke-width: 3.5px;
+    stroke-width: 2.0px;
     fill: none;
     transition: stroke 0.15s, stroke-width 0.15s;
     cursor: pointer;
 }
 
 .cad-arc:hover {
-    stroke-width: 4.5px;
+    stroke-width: 3.0px;
 }
 
 .cad-arc.fully-constrained {
@@ -123,7 +123,7 @@
 
 .cad-arc.selected {
     stroke: #f39c12;
-    stroke-width: 4.5px;
+    stroke-width: 3.0px;
 }
 
 /* CAD Point Glow */
