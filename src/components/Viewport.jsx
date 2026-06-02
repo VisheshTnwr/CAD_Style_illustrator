@@ -9,7 +9,8 @@ import {
     getComponentAtCoords,
     findConnectedPointsAndEntities,
     getCircleFromThreePoints,
-    parseEntityKey
+    parseEntityKey,
+    checkConstraintValidity
 } from '../utils/cadUtils';
 
 export default function Viewport() {
@@ -946,10 +947,19 @@ export default function Viewport() {
                     const angle = Math.abs(Math.atan2(p2.y - p1.y, p2.x - p1.x) * (180/Math.PI));
                     const isHoriz = (angle <= 45 || angle >= 135);
                     
-                    nextConstraints.push({
-                        id: 'c_' + Math.random().toString(36).substr(2, 9),
+                    const candidate = {
                         type: isHoriz ? 'horizontal' : 'vertical',
                         target1: line.id
+                    };
+                    const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                    if (!validation.valid) {
+                        alert(`Cannot apply constraint: ${validation.reason}`);
+                        return;
+                    }
+
+                    nextConstraints.push({
+                        id: 'c_' + Math.random().toString(36).substr(2, 9),
+                        ...candidate
                     });
                     applied = true;
                 }
@@ -966,11 +976,22 @@ export default function Viewport() {
                 const pending = [...selectedEntities, { type: 'point', id: point.id }];
                 if (pending.length === 2) {
                     if (pending[0].id !== pending[1].id) {
-                        nextConstraints.push({
-                            id: 'c_' + Math.random().toString(36).substr(2, 9),
+                        const candidate = {
                             type: 'coincident',
                             target1: pending[0].id,
                             target2: pending[1].id
+                        };
+                        const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                        if (!validation.valid) {
+                            alert(`Cannot apply constraint: ${validation.reason}`);
+                            setSelectedEntities([]);
+                            changeTool('select');
+                            return;
+                        }
+
+                        nextConstraints.push({
+                            id: 'c_' + Math.random().toString(36).substr(2, 9),
+                            ...candidate
                         });
                         applied = true;
                     }
@@ -987,11 +1008,22 @@ export default function Viewport() {
                 const pending = [...selectedEntities, { type, id: item.id }];
                 if (pending.length === 2) {
                     if (pending[0].id !== pending[1].id) {
-                        nextConstraints.push({
-                            id: 'c_' + Math.random().toString(36).substr(2, 9),
+                        const candidate = {
                             type: 'concentric',
                             target1: pending[0].id,
                             target2: pending[1].id
+                        };
+                        const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                        if (!validation.valid) {
+                            alert(`Cannot apply constraint: ${validation.reason}`);
+                            setSelectedEntities([]);
+                            changeTool('select');
+                            return;
+                        }
+
+                        nextConstraints.push({
+                            id: 'c_' + Math.random().toString(36).substr(2, 9),
+                            ...candidate
                         });
                         applied = true;
                     }
@@ -1006,11 +1038,22 @@ export default function Viewport() {
                 const pending = [...selectedEntities, { type: 'line', id: line.id }];
                 if (pending.length === 2) {
                     if (pending[0].id !== pending[1].id) {
-                        nextConstraints.push({
-                            id: 'c_' + Math.random().toString(36).substr(2, 9),
+                        const candidate = {
                             type: activeConstraintType,
                             target1: pending[0].id,
                             target2: pending[1].id
+                        };
+                        const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                        if (!validation.valid) {
+                            alert(`Cannot apply constraint: ${validation.reason}`);
+                            setSelectedEntities([]);
+                            changeTool('select');
+                            return;
+                        }
+
+                        nextConstraints.push({
+                            id: 'c_' + Math.random().toString(36).substr(2, 9),
+                            ...candidate
                         });
                         applied = true;
                     }
@@ -1027,11 +1070,22 @@ export default function Viewport() {
                 const pending = [...selectedEntities, { type, id: item.id }];
                 if (pending.length === 2) {
                     if (pending[0].type === pending[1].type && pending[0].id !== pending[1].id) {
-                        nextConstraints.push({
-                            id: 'c_' + Math.random().toString(36).substr(2, 9),
+                        const candidate = {
                             type: 'equal',
                             target1: pending[0].id,
                             target2: pending[1].id
+                        };
+                        const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                        if (!validation.valid) {
+                            alert(`Cannot apply constraint: ${validation.reason}`);
+                            setSelectedEntities([]);
+                            changeTool('select');
+                            return;
+                        }
+
+                        nextConstraints.push({
+                            id: 'c_' + Math.random().toString(36).substr(2, 9),
+                            ...candidate
                         });
                         applied = true;
                     }
@@ -1078,15 +1132,24 @@ export default function Viewport() {
                 if (p1 && p2 && p1.id !== p2.id) {
                     const currentDist = Math.round(Math.hypot(p2.x - p1.x, p2.y - p1.y));
                     promptDimension(coords, currentDist, (val) => {
+                        const candidate = {
+                            type: 'distance',
+                            target1: p1.id,
+                            target2: p2.id,
+                            value: val,
+                            isDimension: true
+                        };
+                        const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                        if (!validation.valid) {
+                            alert(`Cannot apply constraint: ${validation.reason}`);
+                            return;
+                        }
+
                         pushState();
                         setConstraints(prev => {
                             const next = [...prev, {
                                 id: 'c_' + Math.random().toString(36).substr(2, 9),
-                                type: 'distance',
-                                target1: p1.id,
-                                target2: p2.id,
-                                value: val,
-                                isDimension: true,
+                                ...candidate,
                                 labelOffset: 35
                             }];
                             const ptsCopy = JSON.parse(JSON.stringify(points));
@@ -1109,15 +1172,24 @@ export default function Viewport() {
             if (p1 && p2) {
                 const currentDist = Math.round(Math.hypot(p2.x - p1.x, p2.y - p1.y));
                 promptDimension(coords, currentDist, (val) => {
+                    const candidate = {
+                        type: 'distance',
+                        target1: p1.id,
+                        target2: p2.id,
+                        value: val,
+                        isDimension: true
+                    };
+                    const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                    if (!validation.valid) {
+                        alert(`Cannot apply constraint: ${validation.reason}`);
+                        return;
+                    }
+
                     pushState();
                     setConstraints(prev => {
                         const next = [...prev, {
                             id: 'c_' + Math.random().toString(36).substr(2, 9),
-                            type: 'distance',
-                            target1: p1.id,
-                            target2: p2.id,
-                            value: val,
-                            isDimension: true,
+                            ...candidate,
                             labelOffset: -35
                         }];
                         const ptsCopy = JSON.parse(JSON.stringify(points));
@@ -1133,14 +1205,23 @@ export default function Viewport() {
             changeTool('select');
         } else if (circle) {
             promptDimension(coords, circle.r, (val) => {
+                const candidate = {
+                    type: 'radius',
+                    target1: circle.id,
+                    value: val,
+                    isDimension: true
+                };
+                const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                if (!validation.valid) {
+                    alert(`Cannot apply constraint: ${validation.reason}`);
+                    return;
+                }
+
                 pushState();
                 setConstraints(prev => {
                     const next = [...prev, {
                         id: 'c_' + Math.random().toString(36).substr(2, 9),
-                        type: 'radius',
-                        target1: circle.id,
-                        value: val,
-                        isDimension: true,
+                        ...candidate,
                         labelOffset: 45
                     }];
                     const ptsCopy = JSON.parse(JSON.stringify(points));
@@ -1159,14 +1240,23 @@ export default function Viewport() {
             if (pS && pC) {
                 const currentR = Math.round(Math.hypot(pS.x - pC.x, pS.y - pC.y));
                 promptDimension(coords, currentR, (val) => {
+                    const candidate = {
+                        type: 'radius',
+                        target1: arc.id,
+                        value: val,
+                        isDimension: true
+                    };
+                    const validation = checkConstraintValidity(candidate, constraints, points, lines, circles, arcs);
+                    if (!validation.valid) {
+                        alert(`Cannot apply constraint: ${validation.reason}`);
+                        return;
+                    }
+
                     pushState();
                     setConstraints(prev => {
                         const next = [...prev, {
                             id: 'c_' + Math.random().toString(36).substr(2, 9),
-                            type: 'radius',
-                            target1: arc.id,
-                            value: val,
-                            isDimension: true,
+                            ...candidate,
                             labelOffset: 45
                         }];
                         const ptsCopy = JSON.parse(JSON.stringify(points));

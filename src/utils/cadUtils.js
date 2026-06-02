@@ -1216,9 +1216,245 @@ export function formatXML(xml) {
             padding += '  ';
         }
 
-        formatted += padding + node + '\r\n';
+        formatted += padding + node + '\n';
         pad += indent;
     });
 
     return formatted.trim();
+}
+
+// Relational coincidence tracker
+function arePointsCoincident(p1Id, p2Id, constraints) {
+    if (p1Id === p2Id) return true;
+    const visited = new Set();
+    const queue = [p1Id];
+    visited.add(p1Id);
+    while (queue.length > 0) {
+        const curr = queue.shift();
+        if (curr === p2Id) return true;
+        constraints.forEach(c => {
+            if (c.type === 'coincident') {
+                if (c.target1 === curr && !visited.has(c.target2)) {
+                    visited.add(c.target2);
+                    queue.push(c.target2);
+                }
+                if (c.target2 === curr && !visited.has(c.target1)) {
+                    visited.add(c.target1);
+                    queue.push(c.target1);
+                }
+            }
+        });
+    }
+    return false;
+}
+
+// Relational entity equality tracker (lines/circles/arcs)
+function areEntitiesEqual(id1, id2, constraints) {
+    if (id1 === id2) return true;
+    const visited = new Set();
+    const queue = [id1];
+    visited.add(id1);
+    while (queue.length > 0) {
+        const curr = queue.shift();
+        if (curr === id2) return true;
+        constraints.forEach(c => {
+            if (c.type === 'equal') {
+                if (c.target1 === curr && !visited.has(c.target2)) {
+                    visited.add(c.target2);
+                    queue.push(c.target2);
+                }
+                if (c.target2 === curr && !visited.has(c.target1)) {
+                    visited.add(c.target1);
+                    queue.push(c.target1);
+                }
+            }
+        });
+    }
+    return false;
+}
+
+// Direct/Transitive line-to-line parallel & perpendicular checker
+function getLineRelation(line1Id, line2Id, constraints) {
+    if (line1Id === line2Id) return 'parallel';
+    const visited = new Set();
+    const queue = [{ id: line1Id, relation: 'parallel' }];
+    visited.add(line1Id);
+    while (queue.length > 0) {
+        const curr = queue.shift();
+        if (curr.id === line2Id) return curr.relation;
+        constraints.forEach(c => {
+            if (c.type === 'parallel') {
+                const other = c.target1 === curr.id ? c.target2 : (c.target2 === curr.id ? c.target1 : null);
+                if (other && !visited.has(other)) {
+                    visited.add(other);
+                    queue.push({ id: other, relation: curr.relation });
+                }
+            } else if (c.type === 'perpendicular') {
+                const other = c.target1 === curr.id ? c.target2 : (c.target2 === curr.id ? c.target1 : null);
+                if (other && !visited.has(other)) {
+                    visited.add(other);
+                    const nextRelation = curr.relation === 'parallel' ? 'perpendicular' : 'parallel';
+                    queue.push({ id: other, relation: nextRelation });
+                }
+            }
+        });
+    }
+    return null;
+}
+
+// Transitive absolute alignment check (H/V) through parallel/perpendicular chains
+function getLineAbsoluteOrientation(lineId, constraints) {
+    const visited = new Set();
+    const queue = [{ id: lineId, relation: 'parallel' }];
+    visited.add(lineId);
+    while (queue.length > 0) {
+        const curr = queue.shift();
+        const directH = constraints.some(c => c.type === 'horizontal' && c.target1 === curr.id);
+        const directV = constraints.some(c => c.type === 'vertical' && c.target1 === curr.id);
+        if (directH) return curr.relation === 'parallel' ? 'horizontal' : 'vertical';
+        if (directV) return curr.relation === 'parallel' ? 'vertical' : 'horizontal';
+        constraints.forEach(c => {
+            if (c.type === 'parallel') {
+                const other = c.target1 === curr.id ? c.target2 : (c.target2 === curr.id ? c.target1 : null);
+                if (other && !visited.has(other)) {
+                    visited.add(other);
+                    queue.push({ id: other, relation: curr.relation });
+                }
+            } else if (c.type === 'perpendicular') {
+                const other = c.target1 === curr.id ? c.target2 : (c.target2 === curr.id ? c.target1 : null);
+                if (other && !visited.has(other)) {
+                    visited.add(other);
+                    const nextRelation = curr.relation === 'parallel' ? 'perpendicular' : 'parallel';
+                    queue.push({ id: other, relation: nextRelation });
+                }
+            }
+        });
+    }
+    return null;
+}
+
+// Redundancy and conflict checker for new constraints
+export function checkConstraintValidity(newC, constraints, points, lines, circles, arcs) {
+    if (newC.type === 'horizontal') {
+        const orientation = getLineAbsoluteOrientation(newC.target1, constraints);
+        if (orientation === 'horizontal') {
+            return { valid: false, reason: "Line is already horizontal (redundant)." };
+        }
+        if (orientation === 'vertical') {
+            return { valid: false, reason: "Line cannot be horizontal because it is vertical (conflict)." };
+        }
+    }
+    else if (newC.type === 'vertical') {
+        const orientation = getLineAbsoluteOrientation(newC.target1, constraints);
+        if (orientation === 'vertical') {
+            return { valid: false, reason: "Line is already vertical (redundant)." };
+        }
+        if (orientation === 'horizontal') {
+            return { valid: false, reason: "Line cannot be vertical because it is horizontal (conflict)." };
+        }
+    }
+    else if (newC.type === 'parallel') {
+        const rel = getLineRelation(newC.target1, newC.target2, constraints);
+        if (rel === 'parallel') {
+            return { valid: false, reason: "Lines are already parallel (redundant)." };
+        }
+        if (rel === 'perpendicular') {
+            return { valid: false, reason: "Lines cannot be parallel because they are perpendicular (conflict)." };
+        }
+        const o1 = getLineAbsoluteOrientation(newC.target1, constraints);
+        const o2 = getLineAbsoluteOrientation(newC.target2, constraints);
+        if (o1 && o2) {
+            if (o1 === o2) {
+                return { valid: false, reason: `Lines are already parallel because both are ${o1} (redundant).` };
+            } else {
+                return { valid: false, reason: `Lines cannot be parallel because one is ${o1} and the other is ${o2} (conflict).` };
+            }
+        }
+    }
+    else if (newC.type === 'perpendicular') {
+        const rel = getLineRelation(newC.target1, newC.target2, constraints);
+        if (rel === 'perpendicular') {
+            return { valid: false, reason: "Lines are already perpendicular (redundant)." };
+        }
+        if (rel === 'parallel') {
+            return { valid: false, reason: "Lines cannot be perpendicular because they are parallel (conflict)." };
+        }
+        const o1 = getLineAbsoluteOrientation(newC.target1, constraints);
+        const o2 = getLineAbsoluteOrientation(newC.target2, constraints);
+        if (o1 && o2) {
+            if (o1 !== o2) {
+                return { valid: false, reason: `Lines are already perpendicular because one is ${o1} and the other is ${o2} (redundant).` };
+            } else {
+                return { valid: false, reason: `Lines cannot be perpendicular because both are ${o1} (conflict).` };
+            }
+        }
+    }
+    else if (newC.type === 'coincident') {
+        if (arePointsCoincident(newC.target1, newC.target2, constraints)) {
+            return { valid: false, reason: "Points are already coincident (redundant)." };
+        }
+        const p1 = points.find(p => p.id === newC.target1);
+        const p2 = points.find(p => p.id === newC.target2);
+        if (p1 && p2 && p1.fixed && p2.fixed) {
+            const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+            if (dist > 0.1) {
+                return { valid: false, reason: "Both points are fixed at different locations and cannot be made coincident (conflict)." };
+            }
+        }
+        const distC = constraints.find(c => 
+            c.type === 'distance' && 
+            ((c.target1 === newC.target1 && c.target2 === newC.target2) || 
+             (c.target1 === newC.target2 && c.target2 === newC.target1))
+        );
+        if (distC && distC.value > 0) {
+            return { valid: false, reason: `Points cannot be coincident because they have a distance constraint of ${distC.value}mm (conflict).` };
+        }
+    }
+    else if (newC.type === 'concentric') {
+        const getCenterPtId = (targetId) => {
+            const circ = circles.find(circ => circ.id === targetId);
+            if (circ) return circ.pc;
+            const arc = arcs.find(a => a.id === targetId);
+            if (arc) return arc.pCenter;
+            return null;
+        };
+        const pc1 = getCenterPtId(newC.target1);
+        const pc2 = getCenterPtId(newC.target2);
+        if (pc1 && pc2 && arePointsCoincident(pc1, pc2, constraints)) {
+            return { valid: false, reason: "Circles/arcs are already concentric (redundant)." };
+        }
+    }
+    else if (newC.type === 'equal') {
+        if (areEntitiesEqual(newC.target1, newC.target2, constraints)) {
+            return { valid: false, reason: "Entities are already equal (redundant)." };
+        }
+    }
+    else if (newC.type === 'distance') {
+        const existing = constraints.find(c => 
+            c.type === 'distance' && 
+            ((c.target1 === newC.target1 && c.target2 === newC.target2) || 
+             (c.target1 === newC.target2 && c.target2 === newC.target1))
+        );
+        if (existing) {
+            if (existing.value === newC.value) {
+                return { valid: false, reason: "A distance constraint of this value already exists (redundant)." };
+            } else {
+                return { valid: false, reason: `A conflicting distance constraint of ${existing.value}mm already exists (conflict).` };
+            }
+        }
+        if (newC.value > 0 && arePointsCoincident(newC.target1, newC.target2, constraints)) {
+            return { valid: false, reason: "Points are coincident and cannot have a distance greater than 0 (conflict)." };
+        }
+    }
+    else if (newC.type === 'radius') {
+        const existing = constraints.find(c => c.type === 'radius' && c.target1 === newC.target1);
+        if (existing) {
+            if (existing.value === newC.value) {
+                return { valid: false, reason: "A radius constraint of this value already exists (redundant)." };
+            } else {
+                return { valid: false, reason: `A conflicting radius constraint of ${existing.value}mm already exists (conflict).` };
+            }
+        }
+    }
+    return { valid: true };
 }
