@@ -296,7 +296,10 @@ export default function Viewport() {
 
         const scaleX = (containerWidth - 60) / 800;
         const scaleY = (containerHeight - 60) / 600;
-        const scale = Math.min(1.0, scaleX, scaleY);
+        let scale = Math.min(scaleX, scaleY);
+        
+        // Clamp scale to allowed zoom limits [0.15, 4.0]
+        scale = Math.max(0.15, Math.min(4.0, scale));
 
         setZoom(scale);
 
