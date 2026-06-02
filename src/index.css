@@ -1,0 +1,277 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-primary: #181a1f;
+  --color-bg-secondary: #21252b;
+  --color-bg-tertiary: #282c34;
+  --color-bg-viewport: #1e2227;
+  
+  --color-border-color: #1c2026;
+  --color-border-highlight: #3a3f4b;
+  
+  --color-text-primary: #abb2bf;
+  --color-text-secondary: #828997;
+  --color-text-muted: #5c6370;
+  
+  /* CAD Colors */
+  --color-cad-blue: #00b0ff;
+  --color-cad-white: #e2e8f0;
+  --color-cad-orange: #f39c12;
+  --color-cad-orange-dark: #d35400;
+  --color-cad-green: #2ecc71;
+  --color-cad-fixed: #e74c3c;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #21252b;
+}
+::-webkit-scrollbar-thumb {
+    background: #282c34;
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #f39c12;
+}
+
+/* Custom Grid Pattern for CAD Sheets */
+.grid-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    background-size: 10px 10px;
+    background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 10px 10px, 10px 10px, 50px 50px, 50px 50px;
+    z-index: 1;
+    transition: opacity 0.15s;
+}
+
+.grid-layer.hide {
+    opacity: 0;
+}
+
+/* CAD Geometry & Rendering Styles */
+.cad-line {
+    stroke: #00b0ff;
+    stroke-width: 3.5px;
+    fill: none;
+    stroke-linecap: round;
+    transition: stroke 0.15s, stroke-width 0.15s;
+    cursor: pointer;
+}
+
+.cad-line:hover {
+    stroke-width: 4.5px;
+}
+
+.cad-line.fully-constrained {
+    stroke: #e2e8f0;
+}
+
+.cad-line.selected {
+    stroke: #f39c12;
+    stroke-width: 4.5px;
+}
+
+.cad-circle {
+    stroke: #00b0ff;
+    stroke-width: 3.5px;
+    fill: none;
+    transition: stroke 0.15s, stroke-width 0.15s;
+    cursor: pointer;
+}
+
+.cad-circle:hover {
+    stroke-width: 4.5px;
+}
+
+.cad-circle.fully-constrained {
+    stroke: #e2e8f0;
+}
+
+.cad-circle.selected {
+    stroke: #f39c12;
+    stroke-width: 4.5px;
+}
+
+.cad-arc {
+    stroke: #00b0ff;
+    stroke-width: 3.5px;
+    fill: none;
+    transition: stroke 0.15s, stroke-width 0.15s;
+    cursor: pointer;
+}
+
+.cad-arc:hover {
+    stroke-width: 4.5px;
+}
+
+.cad-arc.fully-constrained {
+    stroke: #e2e8f0;
+}
+
+.cad-arc.selected {
+    stroke: #f39c12;
+    stroke-width: 4.5px;
+}
+
+/* CAD Point Glow */
+.cad-point {
+    fill: #1e2227;
+    stroke: #00b0ff;
+    stroke-width: 1.5px;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: fill 0.15s, stroke 0.15s, r 0.15s;
+}
+
+.cad-point:hover {
+    fill: #00b0ff;
+    r: 6.5px;
+}
+
+.cad-point.fully-constrained {
+    stroke: #e2e8f0;
+}
+
+.cad-point.fully-constrained:hover {
+    fill: #e2e8f0;
+}
+
+.cad-point.fixed {
+    stroke: #e74c3c;
+}
+
+.cad-point.fixed:hover {
+    fill: #e74c3c;
+}
+
+.cad-point.selected {
+    stroke: #f39c12;
+    fill: #f39c12;
+    r: 6.5px;
+}
+
+/* Dimension Lines */
+.dimension-line {
+    stroke: #f39c12;
+    stroke-width: 1px;
+    fill: none;
+}
+
+.dimension-extension {
+    stroke: #5c6370;
+    stroke-width: 1px;
+    stroke-dasharray: 2,2;
+    fill: none;
+}
+
+.dimension-text-group {
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.dimension-bg-rect {
+    fill: #1e2227;
+    stroke: #3a3f4b;
+    stroke-width: 1px;
+    rx: 3px;
+}
+
+.dimension-text-group:hover .dimension-bg-rect {
+    fill: #21252b;
+    stroke: #f39c12;
+}
+
+.dimension-text {
+    fill: #f39c12;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    text-anchor: middle;
+    dominant-baseline: middle;
+}
+
+/* Constraint Glyphs next to geometry */
+.constraint-glyph-group {
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.constraint-glyph-bg {
+    fill: #282c34;
+    stroke: #1c2026;
+    stroke-width: 1px;
+    rx: 3px;
+    opacity: 0.9;
+}
+
+.constraint-glyph-group:hover .constraint-glyph-bg {
+    fill: #f39c12;
+    stroke: #ffffff;
+}
+
+.constraint-glyph-text {
+    fill: #828997;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: middle;
+}
+
+.constraint-glyph-group:hover .constraint-glyph-text {
+    fill: #181a1f;
+}
+
+/* Drag previews when drawing */
+.cad-drag-preview {
+    stroke: #f39c12;
+    stroke-width: 1.5px;
+    stroke-dasharray: 4,4;
+    fill: none;
+}
+
+.cad-drag-preview-circle {
+    stroke: #f39c12;
+    stroke-width: 1.5px;
+    stroke-dasharray: 4,4;
+    fill: none;
+}
+
+/* Floating Input style for inline dimension editing */
+.dimension-input-overlay {
+    position: absolute;
+    background-color: #282c34;
+    border: 1px solid #f39c12;
+    border-radius: 4px;
+    color: #ffffff;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11px;
+    padding: 2px 6px;
+    outline: none;
+    width: 65px;
+    text-align: center;
+    z-index: 1000;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+
+/* Selection bounding box gizmo */
+#selected-shape-gizmo {
+    overflow: visible;
+}
+.move-anchor-group {
+    cursor: pointer;
+    pointer-events: auto;
+}
